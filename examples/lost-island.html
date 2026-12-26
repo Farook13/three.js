@@ -356,6 +356,29 @@ const AudioManager = {
     g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.16,t+1.2); g.gain.setValueAtTime(0.16,t+9); g.gain.exponentialRampToValueAtTime(0.0001,t+13);
     o.connect(f); f.connect(g); g.connect(this.sfxGain); o.start(t); o.stop(t+13.2); },
   alarm(){ for(let i=0;i<5;i++) setTimeout(()=>this.tone(880,0.3,0.1,'square',660),i*650); },
+  // ---- positional audio: distance gain + stereo pan ----
+  destFor(x,z,maxDist=20,base=0.3){ if(!this.started) return null;
+    const d=dist2D(P.pos.x,P.pos.z,x,z); if(d>maxDist) return null;
+    const g=this.ctx.createGain(); g.gain.value=Math.pow(clamp(1-d/maxDist,0,1),1.4)*base;
+    if(this.ctx.createStereoPanner){ const pn=this.ctx.createStereoPanner();
+      pn.pan.value=clamp((x-P.pos.x)/maxDist,-0.8,0.8); g.connect(pn); pn.connect(this.sfxGain); }
+    else g.connect(this.sfxGain);
+    return g; },
+  playAt(name,x,z,maxDist=20,base=0.3){ const d=this.destFor(x,z,maxDist,base); if(d) this[name](d); },
+  // ---- new foley ----
+  swing(){ this.playNoise(0.12,2600,0.18,'highpass'); this.tone(880,0.08,0.05,'sine',300); },
+  build(){ for(let i=0;i<3;i++) setTimeout(()=>{ this.playNoise(0.05,1400,0.3,'bandpass'); this.tone(190,0.05,0.18,'square',120); },i*130); },
+  sizzle(){ this.playNoise(0.7,3800,0.13,'highpass'); },
+  creak(){ this.tone(180,0.35,0.12,'sawtooth',120); setTimeout(()=>this.tone(140,0.22,0.08,'sawtooth',100),180); },
+  mystic(){ [392,523,659,880,1046].forEach((f,i)=>setTimeout(()=>this.tone(f,0.8,0.06,'sine'),i*160)); },
+  fanfare(){ [523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>{ this.tone(f,0.35,0.15,'triangle'); this.tone(f/2,0.35,0.09,'sine'); },i*150)); },
+  sting(){ this.tone(220,1.2,0.18,'sawtooth',55); this.playNoise(1.0,140,0.2); },
+  swim(){ this.playNoise(0.25,600,0.1,'bandpass'); },
+  coin(){ this.tone(1560,0.1,0.12,'sine',2200); setTimeout(()=>this.tone(2080,0.14,0.09,'sine'),90); },
+  gull(){ const b=rand(2100,2900); this.tone(b,0.18,0.045,'sawtooth',b*0.72); setTimeout(()=>this.tone(b*1.06,0.14,0.035,'sawtooth',b*0.7),200); },
+  owl(){ this.tone(340,0.35,0.05,'sine',300); setTimeout(()=>this.tone(320,0.5,0.05,'sine',270),420); },
+  step(surf){ const f={sand:700,grass:420,rock:900,wood:600,water:1100}[surf]||500;
+    this.playNoise(0.06,f,surf==='rock'?0.1:0.085); if(surf==='rock') this.tone(180,0.04,0.05,'triangle',120); },
   startAmbience(){ if(!this.started) return;
     // ocean waves: looping filtered noise with slow LFO
     const src=this.ctx.createBufferSource(); src.buffer=this.noiseBuf(); src.loop=true;
@@ -369,9 +392,48 @@ const AudioManager = {
     const wf=this.ctx.createBiquadFilter(); wf.type='bandpass'; wf.frequency.value=600; wf.Q.value=0.6;
     const wg=this.ctx.createGain(); wg.gain.value=0.018; w.connect(wf); wf.connect(wg); wg.connect(this.sfxGain); w.start();
     this.windGain=wg;
+    // crickets (night bed): high band shimmer with fast pulse LFO
+    const cr=this.ctx.createBufferSource(); cr.buffer=this.noiseBuf(); cr.loop=true;
+    const crf=this.ctx.createBiquadFilter(); crf.type='bandpass'; crf.frequency.value=5200; crf.Q.value=2.5;
+    const crg=this.ctx.createGain(); crg.gain.value=0;
+    const clfo=this.ctx.createOscillator(); clfo.frequency.value=7.3; const clg=this.ctx.createGain(); clg.gain.value=0.018;
+    clfo.connect(clg); clg.connect(crg.gain); cr.connect(crf); crf.connect(crg); crg.connect(this.sfxGain); cr.start(); clfo.start();
+    this.cricketGain=crg;
+    // campfire crackle bed (proximity-driven)
+    const fi=this.ctx.createBufferSource(); fi.buffer=this.noiseBuf(); fi.loop=true;
+    const fif=this.ctx.createBiquadFilter(); fif.type='bandpass'; fif.frequency.value=850; fif.Q.value=0.8;
+    const fig=this.ctx.createGain(); fig.gain.value=0;
+    const flfo=this.ctx.createOscillator(); flfo.frequency.value=2.7; const flg=this.ctx.createGain(); flg.gain.value=0.035;
+    flfo.connect(flg); flg.connect(fig.gain); fi.connect(fif); fif.connect(fig); fig.connect(this.sfxGain); fi.start(); flfo.start();
+    this.fireGain=fig;
+    // waterfall roar bed (distance-driven)
+    const wfs=this.ctx.createBufferSource(); wfs.buffer=this.noiseBuf(); wfs.loop=true;
+    const wff=this.ctx.createBiquadFilter(); wff.type='bandpass'; wff.frequency.value=1400; wff.Q.value=0.5;
+    const wfg=this.ctx.createGain(); wfg.gain.value=0;
+    wfs.connect(wff); wff.connect(wfg); wfg.connect(this.sfxGain); wfs.start();
+    this.fallsGain=wfg;
+    this.gullT=rand(4,9); this.owlT=rand(8,15);
     // random birds
     const chirp=()=>{ if(this.started && Math.random()<0.75){ const base=rand(1800,3200); this.tone(base,0.09,0.03,'sine',base*1.4); setTimeout(()=>this.tone(base*1.1,0.08,0.025,'sine',base*0.9),120);} setTimeout(chirp, rand(2500,7000)); };
     setTimeout(chirp,1500);
+  },
+  update(dt){ if(!this.started||!this.waveGain) return;
+    const g=getHeight(P.pos.x,P.pos.z);
+    const shoreP=clamp(1-Math.abs(g-0.4)/6,0,1);
+    const storm=Weather.type==='storm'?1.6:(Weather.type==='rain'?1.25:1);
+    this.waveGain.gain.value=0.05*shoreP*storm+(Weather.type==='storm'?0.02:0);
+    this.windGain.gain.value=Weather.type==='wind'?0.05:(Weather.type==='storm'?0.04:0.018);
+    const night=(DayNight.time<5.3||DayNight.time>18.6);
+    if(this.cricketGain) this.cricketGain.gain.value=night?0.024:0;
+    if(this.fireGain){ let fd=1e9;
+      for(const b of buildings){ if(b.type==='campfire'||b.type==='signal') fd=Math.min(fd,dist2D(P.pos.x,P.pos.z,b.x,b.z)); }
+      this.fireGain.gain.value=fd<10?0.075*clamp(1-fd/10,0,1):0; }
+    if(this.fallsGain){ const fd=dist2D(P.pos.x,P.pos.z,POIS.falls.x,POIS.falls.z);
+      this.fallsGain.gain.value=0.11*clamp(1-fd/34,0,1); }
+    this.gullT-=dt;
+    if(this.gullT<=0){ this.gullT=rand(6,14); if(!night&&shoreP>0.25) this.gull(); }
+    this.owlT-=dt;
+    if(this.owlT<=0){ this.owlT=rand(9,18); if(night&&g>2) this.owl(); }
   },
   startMusic(){ if(!this.started) return; const chords=[[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7],[164.8,220,261.6]]; let ci=0;
     const play=()=>{ if(!this.started) return; chords[ci%chords.length].forEach(fr=>{ const t=this.ctx.currentTime;
@@ -458,6 +520,46 @@ const texBlade=canvasTex(128,(c,rs)=>{ // alpha-mapped grass blades
     c.strokeStyle=`rgb(${(58+rand(0,44))|0},${(128+rand(0,72))|0},${(40+rand(0,28))|0})`;
     c.lineWidth=rand(2,5); c.beginPath(); c.moveTo(x,rs);
     c.quadraticCurveTo(x+rand(-14,14),rs*0.5,x+rand(-24,24),rand(0,rs*0.3)); c.stroke(); }
+});
+
+const texBrick=canvasTex(256,(c,rs)=>{ // stone block masonry
+  c.fillStyle='#8a8578'; c.fillRect(0,0,rs,rs);
+  const bh=32, bw=64;
+  for(let y=0;y<rs/bh;y++) for(let x=-1;x<rs/bw+1;x++){
+    const ox=(y%2)*bw/2, g=120+Math.random()*45;
+    c.fillStyle=`rgb(${g|0},${(g-6)|0},${(g-14)|0})`;
+    c.fillRect(x*bw+ox+1, y*bh+1, bw-2, bh-2);
+    for(let k=0;k<14;k++){ c.fillStyle=`rgba(0,0,0,${rand(0.04,0.12)})`;
+      c.fillRect(x*bw+ox+rand(2,bw-4), y*bh+rand(2,bh-4), rand(2,7), rand(2,5)); } }
+});
+const texMetal=canvasTex(256,(c,rs)=>{ // brushed panels + rivets
+  c.fillStyle='#b9c2c9'; c.fillRect(0,0,rs,rs);
+  for(let i=0;i<rs;i+=2){ const g=170+Math.random()*30;
+    c.fillStyle=`rgba(${g|0},${(g+4)|0},${(g+8)|0},0.35)`; c.fillRect(0,i,rs,1); }
+  c.strokeStyle='rgba(70,82,92,0.5)'; c.lineWidth=2;
+  for(let y=0;y<rs;y+=64){ c.beginPath(); c.moveTo(0,y); c.lineTo(rs,y); c.stroke();
+    for(let x=10;x<rs;x+=48){ c.fillStyle='rgba(60,70,80,0.7)'; c.beginPath(); c.arc(x,y+8,2.5,0,7); c.fill(); } }
+  for(let i=0;i<24;i++){ c.fillStyle=`rgba(120,60,30,${rand(0.05,0.16)})`;
+    c.beginPath(); c.ellipse(Math.random()*rs,Math.random()*rs,rand(4,16),rand(3,10),rand(0,3),0,7); c.fill(); }
+});
+const texCloth=canvasTex(128,(c,rs)=>{ // woven fabric
+  c.fillStyle='#c8c0b0'; c.fillRect(0,0,rs,rs);
+  for(let y=0;y<rs;y+=3){ c.fillStyle=`rgba(90,80,66,${rand(0.12,0.3)})`; c.fillRect(0,y,rs,1.5); }
+  for(let x=0;x<rs;x+=3){ c.fillStyle=`rgba(255,250,240,${rand(0.1,0.25)})`; c.fillRect(x,0,1.5,rs); }
+});
+const texThatch=canvasTex(256,(c,rs)=>{ // layered palm thatch
+  c.fillStyle='#7a5a30'; c.fillRect(0,0,rs,rs);
+  for(let y=0;y<rs;y+=16){ for(let i=0;i<26;i++){
+    const g=100+Math.random()*60;
+    c.strokeStyle=`rgba(${g|0},${(g*0.72)|0},${(g*0.4)|0},${rand(0.5,0.95)})`;
+    c.lineWidth=rand(1.5,3.5); c.beginPath(); const bx=Math.random()*rs;
+    c.moveTo(bx,y+16); c.quadraticCurveTo(bx+rand(-10,10),y+8,bx+rand(-18,18),y); c.stroke(); } }
+});
+const texCoral=canvasTex(128,(c,rs)=>{ // bumpy coral polyps
+  c.fillStyle='#c8c8c8'; c.fillRect(0,0,rs,rs);
+  for(let i=0;i<300;i++){ const g=170+Math.random()*70;
+    c.fillStyle=`rgba(${g|0},${g|0},${g|0},0.5)`;
+    c.beginPath(); c.arc(Math.random()*rs,Math.random()*rs,rand(2,7),0,7); c.fill(); }
 });
 
 /* ================= Post-processing (bloom for sun/fire/artifact glow) ================= */
@@ -645,6 +747,15 @@ function scatter(count, minH, maxH, avoid){
 }
 const avoidList = Object.values(POIS).map(p=>({x:p.x,z:p.z,r:16}));
 avoidList.push({x:48,z:0,r:20});
+/* fireflies — additive glow swarm, visible at night */
+const FF={ mat:null, pts:null, seeds:[], base:null };
+{ const n=44, pos=new Float32Array(n*3);
+  const pts=scatter(n,1.1,9,avoidList);
+  pts.forEach((p,i)=>{ pos[i*3]=p.x; pos[i*3+1]=p.h+rand(0.6,1.9); pos[i*3+2]=p.z; FF.seeds.push(rand(0,6)); });
+  const gg=new THREE.BufferGeometry(); gg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  FF.mat=new THREE.PointsMaterial({ color:0xbfff66, size:0.17, transparent:true, opacity:0,
+    blending:THREE.AdditiveBlending, depthWrite:false, sizeAttenuation:true });
+  FF.pts=new THREE.Points(gg,FF.mat); FF.base=pos.slice(); scene.add(FF.pts); }
 { // trees: trunk + canopy instanced
   const pts = scatter(850, 1.4, 15, avoidList);
   const trunkGeo=new THREE.CylinderGeometry(0.22,0.34,3.2,6); trunkGeo.translate(0,1.6,0);
@@ -804,6 +915,8 @@ const wreckGroup=new THREE.Group();
   const p=POIS.facility;
   const b1=box(14,5,9,0xb9c2c9,0.6); placeAt(b1,p.x,p.z,0.3); b1.position.y=getHeight(p.x,p.z)+2.5;
   const b2=box(8,3.6,7,0xa8b2ba,0.6); placeAt(b2,p.x-10,p.z+6,-0.2); b2.position.y=getHeight(p.x-10,p.z+6)+1.8;
+  const metalMat=new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.5, metalness:0.45, map:texMetal, bumpMap:texMetal, bumpScale:0.3 });
+  b1.material=metalMat; b2.material=metalMat;
   const roof=box(15,0.4,10,0x5a6a72,0.5); roof.position.set(p.x,getHeight(p.x,p.z)+5.2,p.z); roof.rotation.y=0.3; worldGroup.add(roof);
   for(let i=0;i<6;i++){ const w=box(1.6,1.2,0.15,0x2a4a5a,0.2); w.position.set(p.x-5+i*2.2,getHeight(p.x,p.z)+2.6,p.z+4.6); w.rotation.y=0.3; worldGroup.add(w); }
   const ant=cyl(0.08,0.08,9,0x889098,6,0.4); ant.position.set(p.x+4,getHeight(p.x,p.z)+9,p.z-3); worldGroup.add(ant);
@@ -827,9 +940,9 @@ const wreckGroup=new THREE.Group();
 {
   const p=POIS.cave, gy=getHeight(p.x,p.z);
   const g=new THREE.Group();
-  for(let i=0;i<9;i++){ const a=(i/9)*Math.PI*2; const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(3,5),0), stdMat(0x6a655c,1));
+  for(let i=0;i<9;i++){ const a=(i/9)*Math.PI*2; const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(3,5),0), stdMat(0x6a655c,1,0,{map:texRock,bumpMap:texRock,bumpScale:0.55}));
     rock.position.set(Math.cos(a)*7, 1.5, Math.sin(a)*7); rock.castShadow=true; g.add(rock); }
-  const cap=new THREE.Mesh(new THREE.DodecahedronGeometry(6,0), stdMat(0x6a655c,1)); cap.position.y=5; cap.scale.set(1.3,0.7,1.3); cap.castShadow=true; g.add(cap);
+  const cap=new THREE.Mesh(new THREE.DodecahedronGeometry(6,0), stdMat(0x6a655c,1,0,{map:texRock,bumpMap:texRock,bumpScale:0.55})); cap.position.y=5; cap.scale.set(1.3,0.7,1.3); cap.castShadow=true; g.add(cap);
   const ped=cyl(0.8,1.1,1.2,0x8a8578,8,1); ped.position.set(0,0.6,0); g.add(ped);
   const art=new THREE.Mesh(new THREE.OctahedronGeometry(0.55,0), new THREE.MeshStandardMaterial({ color:0x66ffcc, emissive:0x22cc99, emissiveIntensity:1.6, roughness:0.2 }));
   art.position.set(0,2.1,0); g.add(art); g.userData.artifact=art;
@@ -839,12 +952,12 @@ const wreckGroup=new THREE.Group();
   addInteract({ x:p.x, z:p.z, r:4, hold:0.8, label:()=>'Take the glowing artifact',
     can:()=>!Missions.flags.artifact,
     use:()=>{ Missions.flags.artifact=true; art.visible=false; al.intensity=0; Inventory.add('artifact',1);
-      toast('🔮 You took the Island Artifact. It hums with strange energy…'); AudioManager.mission(); Missions.event('artifact'); } });
+      toast('🔮 You took the Island Artifact. It hums with strange energy…'); AudioManager.mystic(); Missions.event('artifact'); } });
 }
 {
   const p=POIS.shrine, gy=getHeight(p.x,p.z);
   const g=new THREE.Group();
-  for(let i=0;i<6;i++){ const a=(i/6)*Math.PI*2; const pil=cyl(0.5,0.7,4.2,0x9a958a,7,1);
+  for(let i=0;i<6;i++){ const a=(i/6)*Math.PI*2; const pil=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.7,4.2,9), stdMat(0x9a958a,1,0,{map:texBrick,bumpMap:texBrick,bumpScale:0.4})); pil.castShadow=true;
     pil.position.set(Math.cos(a)*5,2.1,Math.sin(a)*5); g.add(pil); }
   const cry=new THREE.Mesh(new THREE.OctahedronGeometry(0.8,0), new THREE.MeshStandardMaterial({ color:0xffcc66, emissive:0xcc9922, emissiveIntensity:1.4, roughness:0.2 }));
   cry.position.set(0,2.6,0); g.add(cry); g.userData.crystal=cry;
@@ -854,7 +967,7 @@ const wreckGroup=new THREE.Group();
   addInteract({ x:p.x, z:p.z, r:4, hold:1.2, label:()=>'Commune with the Ancient Shrine',
     can:()=>!Missions.flags.shrine,
     use:()=>{ Missions.flags.shrine=true; cry.material.emissiveIntensity=3.2;
-      toast('🗿 The shrine reveals the secret: an old rescue beacon sleeps beneath the island. Light the SIGNAL FIRE at the beach!'); AudioManager.mission(); Missions.event('shrine'); } });
+      toast('🗿 The shrine reveals the secret: an old rescue beacon sleeps beneath the island. Light the SIGNAL FIRE at the beach!'); AudioManager.mystic(); Missions.event('shrine'); } });
 }
 { // waterfall at river head (north)
   const p=POIS.falls, gy=getHeight(p.x,p.z);
@@ -884,7 +997,7 @@ const wreckGroup=new THREE.Group();
 { // beach camp: pre-placed tent + logs (visual anchor)
   const p=POIS.camp, gy=getHeight(p.x,p.z);
   const tent=new THREE.Group();
-  const cloth=new THREE.Mesh(new THREE.ConeGeometry(2.2,2.4,4), stdMat(0xc86a3a,0.9)); cloth.position.y=1.2; cloth.rotation.y=Math.PI/4; cloth.castShadow=true; tent.add(cloth);
+  const cloth=new THREE.Mesh(new THREE.ConeGeometry(2.2,2.4,4), stdMat(0xc86a3a,0.9,0,{map:texCloth,bumpMap:texCloth,bumpScale:0.25})); cloth.position.y=1.2; cloth.rotation.y=Math.PI/4; cloth.castShadow=true; tent.add(cloth);
   tent.position.set(p.x-4,gy,p.z-3); worldGroup.add(tent);
   colliders.push({x:p.x-4,z:p.z-3,r:1.8});
   for(let i=0;i<3;i++){ const log=cyl(0.22,0.22,1.6,0x6b4a2c,7,1); log.rotation.z=Math.PI/2; log.rotation.y=rand(0,3);
@@ -897,7 +1010,7 @@ const wildlife={ birds:[], deer:[], rabbits:[], fish:[], crabs:[], butterflies:[
   const p=POIS.reef;
   const coralColors=[0xff5a5a,0xff8c3a,0xd84ad8,0x3ac3d8,0xffd23a];
   const corals=new THREE.InstancedMesh(new THREE.ConeGeometry(0.5,2.2,7),
-    new THREE.MeshStandardMaterial({ roughness:0.7 }), 46);
+    new THREE.MeshStandardMaterial({ roughness:0.7, map:texCoral, bumpMap:texCoral, bumpScale:0.3 }), 46);
   const m=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(), sv=new THREE.Vector3();
   let ci=0;
   for(let i=0;i<46;i++){
@@ -918,6 +1031,7 @@ const wildlife={ birds:[], deer:[], rabbits:[], fish:[], crabs:[], butterflies:[
   }
   addInteract({ x:p.x, z:p.z, r:8, hold:1.4, label:()=>'Dive for pearls in the coral reef',
     can:()=>true, use:()=>{ Inventory.add('pearl',1); AudioManager.splash();
+      AudioManager.coin();
       toast('🦪 You found a lustrous pearl beneath the reef!'); particles.burst(P.pos.x,P.pos.y,P.pos.z,12,0.4,1,0.4,0.95,0.95,1); } });
 }
 { // old shipwreck — half-sunken hull on the west shore
@@ -964,7 +1078,7 @@ const wildlife={ birds:[], deer:[], rabbits:[], fish:[], crabs:[], butterflies:[
   const rail2=rail.clone(); rail2.position.z=1.9; g.add(rail2);
   const rail3=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.8,3.8), wm()); rail3.position.set(-1.9,7.7,0); g.add(rail3);
   const rail4=rail3.clone(); rail4.position.x=1.9; g.add(rail4);
-  const roofT=new THREE.Mesh(new THREE.ConeGeometry(3,1.4,4), stdMat(0x7a4a2c,0.9)); roofT.position.y=8.6; roofT.rotation.y=Math.PI/4; roofT.castShadow=true; g.add(roofT);
+  const roofT=new THREE.Mesh(new THREE.ConeGeometry(3,1.4,4), stdMat(0x7a5a30,0.95,0,{map:texThatch,bumpMap:texThatch,bumpScale:0.4})); roofT.position.y=8.6; roofT.rotation.y=Math.PI/4; roofT.castShadow=true; g.add(roofT);
   g.position.set(p.x,gy,p.z); worldGroup.add(g);
   colliders.push({x:p.x,z:p.z,r:2.6});
   let surveyed=false;
@@ -989,7 +1103,7 @@ const wildlife={ birds:[], deer:[], rabbits:[], fish:[], crabs:[], butterflies:[
   let looted=false;
   addInteract({ x:p.x+2, z:p.z+2, r:3, hold:1.2, label:()=>'Open the weathered chest',
     can:()=>!looted,
-    use:()=>{ looted=true; lid.rotation.x=-1.2; Inventory.add('pearl',2); Inventory.add('waterBottle',1); Inventory.add('coconut',2);
+    use:()=>{ looted=true; AudioManager.creak(); lid.rotation.x=-1.2; Inventory.add('pearl',2); Inventory.add('waterBottle',1); Inventory.add('coconut',2);
       AudioManager.mission(); toast('🏴‍☠️ Treasure! 2× Pearl, Water Bottle, 2× Coconut.'); } });
 }
 { // crabs on the beaches
@@ -1086,6 +1200,34 @@ const gatherTickers=[];
   addInteract({ x:POIS.lake.x+24, z:POIS.lake.z+10, r:5, hold:1.0, label:()=>'Catch a fish (bare hands)',
     can:()=>fishCd<=0,
     use:()=>{ fishCd=9; Inventory.add('rawFish',1); AudioManager.splash(); toast('🐟 Caught a raw fish! Cook it at a campfire.'); Missions.event('fish'); } });
+}
+
+function makeMushroom(x,z){
+  const g=new THREE.Group();
+  const stalk=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,0.22,6), stdMat(0xe8e0cf,0.9)); stalk.position.y=0.11; g.add(stalk);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(0.15,8,6,0,Math.PI*2,0,Math.PI/2), stdMat(0xc4452f,0.7)); cap.position.y=0.2; cap.castShadow=true; g.add(cap);
+  g.position.set(x,getHeight(x,z),z); worldGroup.add(g);
+  let regrow=0;
+  addInteract({ x,z, r:2, hold:0.5, label:()=>'Pick mushroom',
+    can:()=>regrow<=0,
+    use:()=>{ regrow=60; g.visible=false; Inventory.add('mushroom',2); AudioManager.pickup();
+      particles.burst(x,getHeight(x,z)+0.3,z,5,0.3,0.6,0.3,0.9,0.9,0.85); toast('🍄 Picked 2 mushrooms.'); } });
+  gatherTickers.push(dt=>{ if(regrow>0){ regrow-=dt; if(regrow<=0) g.visible=true; } });
+}
+function makeDriftwood(x,z){
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,1.6,7), stdMat(0xa89880,1,0,{map:texBark,bumpMap:texBark,bumpScale:0.35}));
+  w.rotation.z=Math.PI/2; w.rotation.y=rand(0,3); w.castShadow=true;
+  w.position.set(x,getHeight(x,z)+0.12,z); worldGroup.add(w);
+  let regrow=0;
+  addInteract({ x,z, r:2.2, hold:0.6, label:()=>'Collect driftwood (+wood)',
+    can:()=>regrow<=0,
+    use:()=>{ regrow=120; w.visible=false; Inventory.add('wood',1); AudioManager.chop();
+      particles.burst(x,getHeight(x,z)+0.4,z,6,0.4,0.8,0.4,0.65,0.55,0.4); Missions.event('wood'); } });
+  gatherTickers.push(dt=>{ if(regrow>0){ regrow-=dt; if(regrow<=0) w.visible=true; } });
+}
+{ // spawn mushrooms (forest) & driftwood (beach)
+  scatter(20,1.6,8,avoidList).forEach(pp=>makeMushroom(pp.x,pp.z));
+  scatter(16,0.4,1.1,avoidList).forEach(pp=>makeDriftwood(pp.x,pp.z));
 }
 
 /* ---------------- Humanoid builder (player + survivors) ---------------- */
@@ -1416,7 +1558,7 @@ function updateWildlife(dt, t){
 /* ---------------- InventoryManager ---------------- */
 const ITEMS={
   wood:{name:'Wood',icon:'🪵'}, stone:{name:'Stone',icon:'🪨'}, leaves:{name:'Leaves',icon:'🍃'}, rope:{name:'Rope',icon:'🪢'}, pearl:{name:'Pearl',icon:'🦪'},
-  berries:{name:'Berries',icon:'🫐'}, coconut:{name:'Coconut',icon:'🥥'}, rawMeat:{name:'Raw Meat',icon:'🥩'}, cookedMeat:{name:'Cooked Meat',icon:'🍖'},
+  berries:{name:'Berries',icon:'🫐'}, coconut:{name:'Coconut',icon:'🥥'}, mushroom:{name:'Mushroom',icon:'🍄'}, rawMeat:{name:'Raw Meat',icon:'🥩'}, cookedMeat:{name:'Cooked Meat',icon:'🍖'},
   rawFish:{name:'Raw Fish',icon:'🐟'}, cookedFish:{name:'Cooked Fish',icon:'🍤'}, waterBottle:{name:'Water Bottle',icon:'💧'},
   bandage:{name:'Bandage',icon:'🩹'}, medkit:{name:'Medkit',icon:'🧰'}, axe:{name:'Stone Axe',icon:'🪓'}, spear:{name:'Stone Spear',icon:'🔱'},
   researchLog:{name:'Research Log',icon:'📄'}, artifact:{name:'Island Artifact',icon:'🔮'},
@@ -1433,6 +1575,7 @@ const Inventory={
     switch(id){
       case 'berries': this.remove(id); P.hunger=clamp(P.hunger+14,0,100); AudioManager.eat(); toast('🫐 Ate berries. +14 Hunger'); Missions.event('eat'); break;
       case 'coconut': this.remove(id); P.hunger=clamp(P.hunger+18,0,100); P.thirst=clamp(P.thirst+10,0,100); AudioManager.eat(); toast('🥥 Drank coconut. +18 Hunger'); Missions.event('eat'); break;
+      case 'mushroom': this.remove(id); P.hunger=clamp(P.hunger+12,0,100); P.health=clamp(P.health+2,0,100); AudioManager.eat(); toast('🍄 Ate mushroom. +12 Hunger'); Missions.event('eat'); break;
       case 'cookedMeat': this.remove(id); P.hunger=clamp(P.hunger+38,0,100); P.health=clamp(P.health+6,0,100); AudioManager.eat(); toast('🍖 Ate cooked meat. +38 Hunger'); Missions.event('eat'); break;
       case 'cookedFish': this.remove(id); P.hunger=clamp(P.hunger+28,0,100); AudioManager.eat(); toast('🍤 Ate cooked fish. +28 Hunger'); Missions.event('eat'); break;
       case 'rawMeat': this.remove(id); P.hunger=clamp(P.hunger+16,0,100); P.health=clamp(P.health-6,0,100); AudioManager.eat(); toast('🥩 Ate raw meat… risky. -6 HP'); break;
@@ -1507,7 +1650,7 @@ function placeBuilding(){
   const r=RECIPES.find(x=>x.id===buildType);
   Inventory.pay(r.cost);
   buildStructure(buildType, buildGhost.userData.x, buildGhost.userData.z, P.yaw);
-  AudioManager.craft();
+  AudioManager.build();
   particles.burst(buildGhost.userData.x,getHeight(buildGhost.userData.x,buildGhost.userData.z)+1,buildGhost.userData.z,22,0.8,2,0.8,0.7,0.4,0.9);
   toast(`✅ Built ${r.name}!`);
   Missions.event('place_'+buildType);
@@ -1522,7 +1665,7 @@ function buildStructure(type,x,z,ry){
     const big=type==='signal';
     for(let i=0;i<7;i++){ const a=i/7*Math.PI*2; const s=new THREE.Mesh(new THREE.DodecahedronGeometry(big?0.4:0.28,0), stdMat(0x8d877b,1));
       s.position.set(Math.cos(a)*(big?1.5:0.9),0.15,Math.sin(a)*(big?1.5:0.9)); s.castShadow=true; g.add(s); }
-    for(let i=0;i<4;i++){ const l=cyl(0.09,0.09,big?1.6:1.0,0x6b4a2c,6,1); l.rotation.z=Math.PI/2; l.rotation.y=i*Math.PI/4; l.position.y=0.15; g.add(l); }
+    for(let i=0;i<4;i++){ const l=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,big?1.6:1.0,7), stdMat(0x6b4a2c,1,0,{map:texBark,bumpMap:texBark,bumpScale:0.4})); l.rotation.z=Math.PI/2; l.rotation.y=i*Math.PI/4; l.position.y=0.15; g.add(l); }
     const fl=new THREE.PointLight(0xff8833, big?30:16, big?30:18, 1.7); fl.position.y=1.2; g.add(fl); b.data.light=fl;
     if(type==='campfire'){
       addInteract({ x,z, r:3.5, hold:0.4, label:()=>'Campfire — Cook / Rest',
@@ -1539,22 +1682,22 @@ function buildStructure(type,x,z,ry){
   }
   else if(type==='tent'||type==='shelter'){
     if(type==='tent'){
-      const cloth=new THREE.Mesh(new THREE.ConeGeometry(2.3,2.3,4), stdMat(0xc86a3a,0.9)); cloth.position.y=1.15; cloth.rotation.y=Math.PI/4; cloth.castShadow=true; g.add(cloth);
+      const cloth=new THREE.Mesh(new THREE.ConeGeometry(2.3,2.3,4), stdMat(0xc86a3a,0.9,0,{map:texCloth,bumpMap:texCloth,bumpScale:0.25})); cloth.position.y=1.15; cloth.rotation.y=Math.PI/4; cloth.castShadow=true; g.add(cloth);
     } else {
-      const walls=box(4,2.2,3.2,0x8a6a42,0.9); walls.position.y=1.1; g.add(walls);
-      const roof=new THREE.Mesh(new THREE.ConeGeometry(3.1,1.6,4), stdMat(0x6a4a2c,0.9)); roof.position.y=3.0; roof.rotation.y=Math.PI/4; roof.castShadow=true; g.add(roof);
+      const walls=new THREE.Mesh(new THREE.BoxGeometry(4,2.2,3.2), stdMat(0x8a6a42,0.9,0,{map:texWood,bumpMap:texWood,bumpScale:0.35})); walls.position.y=1.1; walls.castShadow=true; g.add(walls);
+      const roof=new THREE.Mesh(new THREE.ConeGeometry(3.1,1.6,4), stdMat(0x7a5a30,0.95,0,{map:texThatch,bumpMap:texThatch,bumpScale:0.4})); roof.position.y=3.0; roof.rotation.y=Math.PI/4; roof.castShadow=true; g.add(roof);
       colliders.push({x,z,r:2.4});
     }
     addInteract({ x,z, r:3.5, hold:0.8, label:()=>'Sleep until morning',
       can:()=>true, use:()=>Game.sleep() });
   }
   else if(type==='storage'){
-    const bx=box(1.4,0.9,1.1,0xa87a3a,0.8); bx.position.y=0.45; g.add(bx);
-    const lid=box(1.5,0.15,1.2,0x8a6230,0.8); lid.position.y=0.95; g.add(lid);
+    const bx=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.9,1.1), stdMat(0xa87a3a,0.85,0,{map:texWood,bumpMap:texWood,bumpScale:0.3})); bx.position.y=0.45; bx.castShadow=true; g.add(bx);
+    const lid=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.15,1.2), stdMat(0x8a6230,0.85,0,{map:texWood,bumpMap:texWood,bumpScale:0.3})); lid.position.y=0.95; g.add(lid);
     b.data.stored={ wood:0, stone:0 };
     addInteract({ x,z, r:2.6, hold:0.4, label:()=>'Storage Box (deposit / withdraw)',
       can:()=>true,
-      use:()=>{ const w=Inventory.count('wood'), s=Inventory.count('stone');
+      use:()=>{ AudioManager.creak(); const w=Inventory.count('wood'), s=Inventory.count('stone');
         if(w+s>0){ Inventory.remove('wood',w); Inventory.remove('stone',s); b.data.stored.wood+=w; b.data.stored.stone+=s;
           toast(`📦 Stored ${w} wood, ${s} stone.`); }
         else if(b.data.stored.wood+b.data.stored.stone>0){ Inventory.add('wood',b.data.stored.wood); Inventory.add('stone',b.data.stored.stone);
@@ -1593,7 +1736,7 @@ const Crafting={
     const nearFire=buildings.some(b=>b.type==='campfire'&&dist2D(P.pos.x,P.pos.z,b.x,b.z)<5);
     if(!nearFire){ toast('🔥 You need to be near a campfire to cook.'); return; }
     if(Inventory.count(c.from)<=0){ toast(`❌ No ${ITEMS[c.from].name} to cook.`); return; }
-    Inventory.remove(c.from,1); Inventory.add(c.to,1); AudioManager.craft();
+    Inventory.remove(c.from,1); Inventory.add(c.to,1); AudioManager.sizzle();
     toast(`🍳 Cooked ${ITEMS[c.to].name}!`);
     Missions.event('cook');
     UI.renderCrafting(UI.craftTab);
@@ -1758,6 +1901,7 @@ function updatePlayer(dt){
     P.swimming=true; P.onGround=false;
     P.pos.y=lerp(P.pos.y,WATER_Y-0.95,dt*5); P.vy=0;
     P.stamina=clamp(P.stamina-5*dt,0,100);
+    P.stepT+=dt; if(P.stepT>0.55){ P.stepT=0; AudioManager.swim(); }
     if(P.stamina<=0){ P.health-=2*dt; }
   } else if(P.pos.y<=ground){
     if(!wasGround && P.vy<-9){ P.landT=0.35; AudioManager.step('sand'); }
@@ -1793,7 +1937,7 @@ function updatePlayer(dt){
   // --- footsteps ---
   if(moving && P.onGround){
     P.stepT+=speed*dt;
-    if(P.stepT>2.3){ P.stepT=0; AudioManager.step(ground<1.6?'sand':'grass'); }
+    if(P.stepT>2.3){ P.stepT=0; AudioManager.step(ground<1.6?'sand':(ground>14?'rock':'grass')); }
   }
   // --- attack ---
   if(Input.attackQueued){
@@ -1801,7 +1945,7 @@ function updatePlayer(dt){
     if(buildMode){ cancelBuild(); }
     else if(P.animT<=0){
       P.anim='attack'; P.animT=0.42; P.animHitDone=false;
-      AudioManager.chop();
+      AudioManager.swing();
     }
   }
   if(P.anim==='attack' && !P.animHitDone && P.animT<0.22){
@@ -1982,7 +2126,7 @@ const UI={
     const g=$('invGrid'); g.innerHTML='';
     const ids=Object.keys(Inventory.items).filter(id=>Inventory.items[id]>0);
     if(!ids.length){ g.innerHTML='<div style="grid-column:1/-1;color:#9fc6d8;text-align:center;padding:20px">🎒 Empty — gather wood, stone, berries and more out in the wild.</div>'; return; }
-    const usable=['berries','coconut','cookedMeat','cookedFish','rawMeat','rawFish','waterBottle','bandage','medkit','axe','spear','researchLog','artifact'];
+    const usable=['berries','coconut','mushroom','cookedMeat','cookedFish','rawMeat','rawFish','waterBottle','bandage','medkit','axe','spear','researchLog','artifact'];
     ids.forEach(id=>{
       const d=document.createElement('div'); d.className='slot';
       d.innerHTML=`<div class="ic">${ITEMS[id].icon}</div><div>${ITEMS[id].name}</div><div class="ct">×${Inventory.items[id]}</div>`;
@@ -2030,7 +2174,7 @@ const UI={
     });
   },
   renderHotbar(){
-    const slots=['waterBottle','berries','cookedMeat','bandage','coconut'];
+    const slots=['waterBottle','berries','cookedMeat','bandage','mushroom'];
     const hb=$('hotbar'); hb.innerHTML='';
     slots.forEach(id=>{
       const d=document.createElement('div'); d.className='hb';
@@ -2236,7 +2380,7 @@ const Game={
     $('victoryStats').innerHTML=`You escaped the island on <b>Day ${DayNight.day}</b>!<br>Missions completed: ${Missions.idx}/${Missions.list.length} · Locations discovered: ${Object.keys(Missions.discovered).length}/${Object.keys(POIS).length}<br><br>The island keeps its secret… for now. 🏝️`;
     $('victory').classList.remove('hidden');
     $('hud').classList.add('hidden');
-    AudioManager.mission();
+    AudioManager.fanfare();
     this.save();
   },
   gameOver(){
@@ -2244,6 +2388,7 @@ const Game={
     $('gameover').classList.remove('hidden');
     $('hud').classList.add('hidden');
     $('dmgFlash').style.opacity=0;
+    AudioManager.sting();
   },
   respawn(){
     const c=P.campPos||{x:startPt.x,z:startPt.z};
@@ -2404,6 +2549,17 @@ function loop(){
       if(Game.fpsEMA<26 && renderer.getPixelRatio()>0.55){ renderer.setPixelRatio(Math.max(0.55,renderer.getPixelRatio()-0.15)); if(POST.composer){ POST.composer.setPixelRatio(renderer.getPixelRatio()); POST.composer.setSize(innerWidth,innerHeight); } }
     }
   }
+  AudioManager.update(dt);
+  if(FF.mat && FF.mat.opacity>0.01){
+    const elev=Math.sin((DayNight.time-6)/12*Math.PI);
+    FF.mat.opacity=clamp(-elev*1.8,0,0.85);
+    const pa=FF.pts.geometry.attributes.position;
+    for(let i=0;i<FF.seeds.length;i++){
+      pa.array[i*3]=FF.base[i*3]+Math.sin(t*0.5+FF.seeds[i]*2)*0.7;
+      pa.array[i*3+1]=FF.base[i*3+1]+Math.sin(t*1.3+FF.seeds[i])*0.35;
+      pa.array[i*3+2]=FF.base[i*3+2]+Math.cos(t*0.4+FF.seeds[i])*0.7; }
+    pa.needsUpdate=true;
+  } else if(FF.mat){ const elev=Math.sin((DayNight.time-6)/12*Math.PI); FF.mat.opacity=clamp(-elev*1.8,0,0.85); }
   if(POST.composer) POST.composer.render(dt); else renderer.render(scene,camera);
 }
 
