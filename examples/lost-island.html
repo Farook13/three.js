@@ -42,7 +42,7 @@
   .journalItem b { color:#bfe9ff; }
   /* ---------- HUD ---------- */
   #hud { position:fixed; inset:0; z-index:30; pointer-events:none; }
-  #stats { position:absolute; top:10px; left:10px; width:min(230px,38vw); background:rgba(4,14,20,.55); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:9px 11px; }
+  #stats { position:absolute; top:10px; left:10px; width:min(230px,38vw); background:rgba(4,14,20,.42); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:9px 11px; }
   .bar { display:flex; align-items:center; gap:7px; margin:4px 0; font-size:12px; }
   .bar .lbl { width:20px; text-align:center; font-size:14px; }
   .bar .track { flex:1; height:11px; background:rgba(255,255,255,.14); border-radius:6px; overflow:hidden; }
@@ -50,21 +50,21 @@
   #fHealth { background:linear-gradient(90deg,#e05252,#ff8a7a); } #fHunger { background:linear-gradient(90deg,#e09a3a,#ffc46a); }
   #fThirst { background:linear-gradient(90deg,#3a9ae0,#6ad0ff); } #fStamina { background:linear-gradient(90deg,#57c96a,#9fe86a); }
   #fEnergy { background:linear-gradient(90deg,#8a6ae0,#c4a6ff); }
-  #dayTime { position:absolute; top:10px; right:266px; text-align:right; background:rgba(4,14,20,.55); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:8px 12px; font-size:13px; line-height:1.5; }
+  #dayTime { position:absolute; top:10px; right:266px; text-align:right; background:rgba(4,14,20,.42); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:8px 12px; font-size:13px; line-height:1.5; }
   #dayTime b { color:#8fe3ff; font-size:15px; }
   #minimapWrap { position:absolute; top:64px; right:10px; width:116px; height:116px; border-radius:50%; overflow:hidden; border:2px solid rgba(160,220,250,.5); box-shadow:0 4px 14px rgba(0,0,0,.5); background:#0a2a3a; }
   #minimap { width:100%; height:100%; }
-  #missionBox { position:absolute; bottom:78px; left:50%; transform:translateX(-50%); width:min(430px,80vw); background:rgba(4,14,20,.6); border:1px solid rgba(255,220,140,.35); border-radius:12px; padding:8px 13px; font-size:13px; }
+  #missionBox { position:absolute; bottom:78px; left:50%; transform:translateX(-50%); width:min(430px,80vw); background:rgba(4,14,20,.5); backdrop-filter:blur(8px); border:1px solid rgba(255,220,140,.35); border-radius:12px; padding:8px 13px; font-size:13px; }
   #missionBox .mt { color:#ffd98a; font-weight:800; letter-spacing:.05em; font-size:12px; }
   #missionObj { color:#fff; margin-top:2px; line-height:1.4; }
   #missionDist { color:#8fe3ff; font-size:12px; margin-top:2px; }
-  #prompt { position:absolute; left:50%; bottom:36%; transform:translateX(-50%); background:rgba(4,14,20,.78); border:1px solid rgba(140,220,255,.5); padding:9px 16px; border-radius:10px; font-size:15px; text-align:center; max-width:86vw; }
+  #prompt { position:absolute; left:50%; bottom:30%; transform:translateX(-50%); background:rgba(4,14,20,.78); border:1px solid rgba(140,220,255,.5); padding:9px 16px; border-radius:10px; font-size:15px; text-align:center; max-width:86vw; }
   #prompt .key { display:inline-block; background:#3fb6e0; color:#06202e; font-weight:800; border-radius:6px; padding:1px 8px; margin-right:7px; }
   #holdBar { width:180px; height:7px; background:rgba(255,255,255,.18); border-radius:4px; margin:7px auto 0; overflow:hidden; }
   #holdFill { height:100%; width:0%; background:#8fe3ff; }
   #crosshair { position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px; border-radius:50%; background:rgba(255,255,255,.85); box-shadow:0 0 6px rgba(0,0,0,.8); }
   #hotbar { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); display:flex; gap:6px; }
-  .hb { width:52px; height:52px; border-radius:10px; background:rgba(4,14,20,.6); border:1px solid rgba(255,255,255,.18); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:20px; position:relative; }
+  .hb { width:52px; height:52px; border-radius:10px; background:rgba(4,14,20,.5); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.18); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:20px; position:relative; }
   .hb small { font-size:10px; color:#bfe9ff; }
   .hb .n { position:absolute; top:2px; right:5px; font-size:11px; font-weight:800; color:#8fe3ff; }
   #toast { position:absolute; left:50%; top:64px; transform:translateX(-50%); background:rgba(6,30,20,.85); border:1px solid #57d977; color:#d9ffe4; padding:10px 18px; border-radius:10px; font-size:15px; font-weight:700; opacity:0; transition:opacity .3s; text-align:center; max-width:88vw; z-index:5; }
@@ -83,15 +83,7 @@
   .tbtn.big { width:76px; height:76px; font-size:13px; }
   .tbtn.xl { width:86px; height:86px; font-size:13px; }
   .railbtn { position:absolute; top:10px; width:44px; height:44px; font-size:18px; border-width:1.5px; background:rgba(10,30,42,.62); }
-  /* top-right system rail — evenly spaced, never moves */
-  #btnPause { right:10px; } #btnCam { right:60px; } #btnMap { right:110px; }
-  #btnInv { right:160px; } #btnCraft { right:210px; }
-  /* bottom-right action cluster — tight diamond, thumb-friendly */
-  #btnAttack { right:14px; bottom:14px; }
-  #btnJump { right:22px; bottom:112px; }
-  #btnInteract { right:106px; bottom:32px; }
-  #btnCrouch { right:114px; bottom:128px; }
-  #btnSprint { right:190px; bottom:22px; }
+  /* control positions are set by applyLayout() — proportional to viewport, collision-free */
   #lookArea { position:absolute; right:0; top:0; width:55%; height:100%; pointer-events:auto; }
   #rotateHint { position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.88); display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px; text-align:center; padding:24px; }
   #rotateHint .ph { font-size:52px; animation:rot 2s infinite ease-in-out; }
@@ -105,7 +97,7 @@
   @keyframes sp { to { transform:rotate(360deg); } }
   #mapCanvas { width:100%; border-radius:10px; border:1px solid rgba(255,255,255,.2); background:#0a2a3a; }
   .legend { font-size:13px; color:#bfe9ff; line-height:1.7; margin-top:8px; }
-  @media (max-width:700px){ #minimapWrap{ width:88px; height:88px; top:60px; } #stats{ width:168px; } #dayTime{ right:238px; font-size:12px; } .railbtn{ width:40px; height:40px; } #btnCam{ right:56px; } #btnMap{ right:102px; } #btnInv{ right:148px; } #btnCraft{ right:194px; } }
+
 </style>
 </head>
 <body>
@@ -143,6 +135,7 @@
   <button class="tbtn railbtn" id="btnInv">🎒</button>
   <button class="tbtn railbtn" id="btnMap">🗺️</button>
   <button class="tbtn railbtn" id="btnCraft">🔨</button>
+  <button class="tbtn railbtn" id="btnFull">⛶</button>
   <button class="tbtn railbtn" id="btnPause">⏸</button>
 </div>
 
@@ -1434,6 +1427,41 @@ $('joyBase').addEventListener('pointerdown', e=>{ e.preventDefault(); Input.joy.
   const r=$('joyBase').getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
   let dx=(e.clientX-cx)/(r.width/2), dy=(e.clientY-cy)/(r.height/2);
   const len=Math.hypot(dx,dy); if(len>1){ dx/=len; dy/=len; } const jn=joyNorm(dx,dy); Input.joy.dx=jn[0]; Input.joy.dy=jn[1]; });
+/* Proportional HUD layout — everything scales with viewport height, guaranteed collision-free */
+function applyLayout(){
+  const W=innerWidth, H=innerHeight;
+  const u=Math.min(H/100, 6);            // one layout unit (1vh, capped for tall screens)
+  const px=v=>Math.round(v)+'px';
+  const set=(id,st)=>{ const el=$(id); if(el) Object.assign(el.style,st); };
+  const joy=Math.min(34*u,132), btn=Math.min(20*u,58), big=Math.min(24*u,78), xl=Math.min(27*u,88), rail=Math.min(11*u,44), mini=Math.min(22*u,118);
+  const narrow=W<650;
+  // joystick: grounded bottom-left
+  set('joyBase',{ left:px(1.5*u), bottom:px(1.5*u), width:px(joy), height:px(joy) });
+  set('joyKnob',{ width:px(joy*0.42), height:px(joy*0.42) });
+  // action cluster — two rows, three columns; every gap is 2u in px (never mixes units):
+  // bottom row: ATTACK | USE | SPRINT      upper row: JUMP | CROUCH
+  set('btnAttack',{ right:px(1.5*u), bottom:px(1.5*u), width:px(xl), height:px(xl), fontSize:px(Math.round(xl*0.2)) });
+  set('btnInteract',{ right:px(1.5*u+xl+2*u), bottom:px(1.5*u), width:px(big), height:px(big), fontSize:px(Math.round(big*0.19)) });
+  set('btnSprint',{ right:px(1.5*u+xl+2*u+big+2*u), bottom:px(1.5*u), width:px(btn), height:px(btn), fontSize:px(Math.round(btn*0.19)) });
+  set('btnJump',{ right:px(1.5*u), bottom:px(1.5*u+xl+2*u), width:px(btn), height:px(btn), fontSize:px(Math.round(btn*0.19)) });
+  set('btnCrouch',{ right:px(1.5*u+xl+2*u), bottom:px(1.5*u+xl+2*u), width:px(btn), height:px(btn), fontSize:px(Math.round(btn*0.19)) });
+  // top rail: fullscreen, pause, cam, map, inv, craft — stepped in px
+  let rx=1.5*u;
+  ['btnFull','btnPause','btnCam','btnMap','btnInv','btnCraft'].forEach(id=>{
+    set(id,{ right:px(rx), top:px(1*u), width:px(rail), height:px(rail), fontSize:px(Math.round(rail*0.44)) }); rx+=rail+Math.round(0.9*u); });
+  // right column: minimap under rail, clock under minimap
+  set('minimapWrap',{ top:px(1*u+rail+Math.round(2.5*u)), right:px(1*u), width:px(mini), height:px(mini) });
+  set('dayTime',{ right:px(1*u), top:px(1*u+rail+Math.round(2.5*u)+mini+Math.round(1.5*u)) });
+  // mission banner: top-center strip (never covers the player)
+  set('missionBox',{ top:px(1*u), bottom:'auto', left:'50%', transform:'translateX(-50%)', width:'min(380px,40vw)', padding:px(Math.round(2*u))+' '+px(Math.round(3*u)), fontSize:px(Math.min(13,Math.round(2.9*u))) });
+  set('stats',{ top:px(1*u), left:px(1*u), width:'min(220px,27vw)', padding:px(Math.round(2*u))+' '+px(Math.round(2.5*u)) });
+  // hotbar: bottom-center on wide screens; raised above the cluster on narrow phones
+  const hb=Math.min(13*u,52);
+  $('hotbar').style.bottom = narrow ? px(xl+2.5*u) : px(1*u);
+  $('hotbar').style.gap=px(Math.round(1.4*u));
+  document.querySelectorAll('#hotbar .hb').forEach(el=>{ el.style.width=px(hb); el.style.height=px(hb); el.style.fontSize=px(Math.round(hb*0.42)); });
+  document.querySelectorAll('#hotbar .hb small').forEach(el=>{ el.style.display=H<430?'none':'inline'; });
+}
 function bindBtn(id, down, up){
   const el=$(id);
   el.addEventListener('pointerdown', e=>{ e.preventDefault(); el.classList.add('on'); down&&down(); });
@@ -1450,9 +1478,18 @@ bindBtn('btnInv', ()=>UI.toggle('inventory'), null);
 bindBtn('btnMap', ()=>UI.toggle('map'), null);
 bindBtn('btnCraft', ()=>UI.toggle('crafting'), null);
 bindBtn('btnPause', ()=>Game.pauseToggle(), null);
+bindBtn('btnFull', ()=>{
+  buzz(15);
+  try{
+    if(document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+  }catch(e){}
+  setTimeout(applyLayout, 350);
+}, null);
 addEventListener('touchstart', ()=>{ document.body.classList.add('touch'); }, { passive:true, once:true });
 if(matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
-addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if(POST.composer){ POST.composer.setPixelRatio(renderer.getPixelRatio()); POST.composer.setSize(innerWidth,innerHeight); } checkRotate(); });
+addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if(POST.composer){ POST.composer.setPixelRatio(renderer.getPixelRatio()); POST.composer.setSize(innerWidth,innerHeight); } checkRotate(); applyLayout(); });
+document.addEventListener('fullscreenchange', applyLayout);
 function checkRotate(){ $('rotateHint').style.display = (innerHeight>innerWidth && innerWidth<820) ? 'flex':'none'; }
 checkRotate();
 
@@ -2347,7 +2384,7 @@ const Game={
     $('menu').classList.add('hidden');
     $('hud').classList.remove('hidden');
     this.state='play'; this.paused=false;
-    UI.updateMissionHUD(); UI.updateDayTime(); UI.renderHotbar();
+    UI.updateMissionHUD(); UI.updateDayTime(); UI.renderHotbar(); applyLayout();
     toast(`🏝️ Day ${DayNight.day} — ${Missions.current()?Missions.current().title:'Free roam'}`);
   },
   startCinematic(){
@@ -2644,6 +2681,7 @@ function loop(){
 
 /* ---------------- Init ---------------- */
 wire();
+applyLayout();
 buildLandCanvas();
 Game.applyQuality('medium');
 refreshMenu();
