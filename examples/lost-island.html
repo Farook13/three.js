@@ -173,7 +173,7 @@
     <div class="row"><label>Sound FX Volume</label><input type="range" id="setSfx" min="0" max="1" step="0.05" value="0.9"></div>
     <div class="row"><label>Invert Camera Y</label><input type="checkbox" id="setInvert"></div>
     <div class="row"><label>Touch Controls</label><select id="setTouch"><option value="auto">Auto</option><option value="on">Always On</option><option value="off">Off</option></select></div>
-    <div class="row"><label>Camera Mode</label><select id="setCamMode"><option value="third">Third Person</option><option value="first">First Person</option></select></div>
+    <div class="row"><label>Camera Mode</label><select id="setCamMode"><option value="third">2.5D Wide</option><option value="first">2.5D Close</option></select></div>
   </div>
   <button class="btn" id="btnSettingsBack" style="margin-top:16px">✔ DONE</button>
 </div>
@@ -1567,12 +1567,7 @@ function bindLook(el){
 }
 bindLook($('lookArea'));
 addEventListener('pointermove', e=>{
-  if(Input.look.id===e.pointerId){
-    const dx=e.clientX-Input.look.lx, dy=e.clientY-Input.look.ly;
-    Input.look.lx=e.clientX; Input.look.ly=e.clientY;
-    P.yaw -= dx*0.0042*Input.sens;
-    P.pitch = clamp(P.pitch + (Input.invert?-dy:dy)*0.0042*Input.sens, -1.2, 1.35);
-  }
+  if(Input.look.id===e.pointerId){ Input.look.lx=e.clientX; Input.look.ly=e.clientY; } // 2.5D: fixed camera, no drag-look
   if(Input.joy.active && Input.joy.id===e.pointerId) joyMove(e);
 });
 function endPointer(e){
@@ -2155,9 +2150,9 @@ function updatePlayer(dt){
   if(Input.keys['KeyA']||Input.keys['ArrowLeft']) ix-=1;
   ix+=Input.joy.dx; iy+=-Input.joy.dy;
   const mag=Math.hypot(ix,iy); if(mag>1){ ix/=mag; iy/=mag; }
-  const lookDir=_v1.set(-Math.sin(P.yaw),0,-Math.cos(P.yaw));
-  const right=_v2.set(Math.cos(P.yaw),0,-Math.sin(P.yaw)); // perpendicular (right of look)
-  // note: right = look × up gives (cos,0,-sin)? verify: look=(-s,0,-c), up=(0,1,0): look×up=(0*0-(-c)*1, (-c)*0-(-s)*0, (-s)*1-0*0)=(c,0,-s) ✓
+  // 2.5D: screen-aligned movement — camera never rotates, so up is always up
+  const lookDir=_v1.set(0,0,-1);
+  const right=_v2.set(1,0,0);
   const move=new THREE.Vector3().addScaledVector(lookDir,iy).addScaledVector(right,ix);
   const moving=move.lengthSq()>0.001;
   if(moving) move.normalize();
@@ -2272,7 +2267,7 @@ function updatePlayer(dt){
   if(P.anim==='swim'){ playerMesh.rotation.x=lerp(playerMesh.rotation.x,-0.55,dt*6); }
   else if(P.anim==='sleep'){ playerMesh.rotation.x=lerp(playerMesh.rotation.x,-Math.PI/2,dt*8); }
   else playerMesh.rotation.x=lerp(playerMesh.rotation.x,0,dt*8);
-  playerMesh.visible=(P.camMode==='third');
+  playerMesh.visible=true;
   // --- camera ---
   updateCamera(dt);
   // --- build ghost ---
@@ -2359,20 +2354,17 @@ function animatePlayer(dt,speed,moving){
   if(P.anim!=='drink'&&P.anim!=='eat') u.headG.rotation.x=lerp(u.headG.rotation.x,0,dt*6);
 }
 function updateCamera(dt){
+  // 2.5D diorama camera: fixed cinematic angle (plays flat, looks fully 3D)
   const headY=P.pos.y+1.62;
-  if(P.camMode==='first'){
-    camera.position.set(P.pos.x,headY,P.pos.z);
-    const cp=Math.cos(P.pitch);
-    camera.lookAt(P.pos.x-Math.sin(P.yaw)*cp, headY+Math.sin(P.pitch), P.pos.z-Math.cos(P.yaw)*cp);
-  } else {
-    const cp=Math.cos(P.pitch);
-    const off=new THREE.Vector3(Math.sin(P.yaw)*cp, Math.sin(P.pitch)+0.25, Math.cos(P.yaw)*cp).multiplyScalar(P.camDist);
-    const target=new THREE.Vector3(P.pos.x+off.x+P.vx*0.12, headY+off.y, P.pos.z+off.z+P.vz*0.12);
-    const gh=getHeight(target.x,target.z);
-    target.y=Math.max(target.y, gh+0.5, WATER_Y+0.4);
-    camera.position.lerp(target, Math.min(1,dt*11));
-    camera.lookAt(P.pos.x, headY, P.pos.z);
-  }
+  const near=P.camMode==='first';
+  const d=near?9:16.5, h=near?12:21.5;                 // ~52° fixed pitch
+  const lookAhead=0.15;
+  const target=new THREE.Vector3(P.pos.x+P.vx*lookAhead, headY+h, P.pos.z+d+P.vz*lookAhead);
+  const midG=getHeight(P.pos.x, P.pos.z+d*0.5);         // never let south hills occlude
+  target.y=Math.max(target.y, midG+3.2, WATER_Y+1.6);
+  if(!P.camInit){ camera.position.copy(target); P.camInit=true; }
+  camera.position.lerp(target, Math.min(1,dt*8));
+  camera.lookAt(P.pos.x+P.vx*0.08, P.pos.y+1.15, P.pos.z+P.vz*0.08);
 }
 function updateInteraction(dt){
   if(buildMode){
@@ -2577,7 +2569,7 @@ const Game={
     if(d) this.applySave(d);
     this.beginPlay();
   },
-  VERSION:'3.7',
+  VERSION:'3.8',
   beginPlay(){
     $('menu').classList.add('hidden');
     $('hud').classList.remove('hidden');
@@ -2673,7 +2665,7 @@ const Game={
     P.camMode=P.camMode==='third'?'first':'third';
     this.settings.camMode=P.camMode;
     $('setCamMode').value=P.camMode;
-    toast(P.camMode==='first'?'🎥 First-person camera':'🎥 Third-person camera');
+    toast(P.camMode==='first'?'🎥 2.5D Close view':'🎥 2.5D Wide view');
   },
   sleep(){
     if(this.state!=='play') return;
@@ -2894,7 +2886,7 @@ function loop(){
       pa.array[i*3+2]=FF.base[i*3+2]+Math.cos(t*0.4+FF.seeds[i])*0.7; }
     pa.needsUpdate=true;
   } else if(FF.mat){ const elev=Math.sin((DayNight.time-6)/12*Math.PI); FF.mat.opacity=clamp(-elev*1.8,0,0.85); }
-  { const tf=(P.anim==='sprint')?69:(P.swimming?72:62);
+  { const tf=(P.anim==='sprint')?50:(P.swimming?52:45);
     if(Math.abs(camera.fov-tf)>0.05){ camera.fov=lerp(camera.fov,tf,Math.min(1,dt*3)); camera.updateProjectionMatrix(); } }
   if(POST.composer) POST.composer.render(dt); else renderer.render(scene,camera);
 }
