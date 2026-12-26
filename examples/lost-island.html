@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a1a24" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+  <meta http-equiv="Expires" content="0" />
 <title>LOST ISLAND — 3D Open World Survival</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -114,7 +117,7 @@
     <div class="bar"><span class="lbl">⚡</span><div class="track"><div class="fill" id="fStamina" style="width:100%"></div></div></div>
     <div class="bar"><span class="lbl">😴</span><div class="track"><div class="fill" id="fEnergy" style="width:100%"></div></div></div>
   </div>
-  <div id="dayTime"><b id="hudDay">DAY 1</b><br><span id="hudTime">08:00</span> · <span id="hudWeather">☀️ Clear</span><br><span id="hudPos" style="color:#9fc6d8;font-size:11px"></span></div>
+  <div id="dayTime"><b id="hudDay">DAY 1</b><br><span id="hudTime">08:00</span> · <span id="hudWeather">☀️ Clear</span><br><span id="hudPos" style="color:#9fc6d8;font-size:11px"></span><small id="verBadge" style="opacity:.5;font-size:10px;display:block;margin-top:1px"></small></div>
   <div id="minimapWrap"><canvas id="minimap" width="264" height="264"></canvas></div>
   <div id="missionBox"><div class="mt" id="missionTitle">MISSION</div><div id="missionObj"></div><div id="missionDist"></div></div>
   <div id="crosshair"></div>
@@ -2574,11 +2577,13 @@ const Game={
     if(d) this.applySave(d);
     this.beginPlay();
   },
+  VERSION:'3.7',
   beginPlay(){
     $('menu').classList.add('hidden');
     $('hud').classList.remove('hidden');
     this.state='play'; this.paused=false;
-    UI.updateMissionHUD(); UI.updateDayTime(); UI.renderHotbar(); applyLayout();
+    UI.updateMissionHUD(); UI.updateDayTime(); UI.renderHotbar();
+  { const vb=$('verBadge'); if(vb) vb.textContent='v'+Game.VERSION; } applyLayout();
     toast(`🏝️ Day ${DayNight.day} — ${Missions.current()?Missions.current().title:'Free roam'}`);
   },
   startCinematic(){
@@ -2721,14 +2726,20 @@ const Game={
     SaveManager.save(data);
   },
   applySave(d){
-    P.pos.set(d.pos[0],d.pos[1],d.pos[2]); P.yaw=d.yaw||0;
-    Object.assign(P,{ health:d.stats.health, hunger:d.stats.hunger, thirst:d.stats.thirst, stamina:d.stats.stamina, energy:d.stats.energy });
-    Inventory.items=d.inv||{};
+    try{
+    const st=(d&&d.stats)||{};
+    const num=(v,f)=>{ const x=+v; return Number.isFinite(x)?x:f; };
+    if(Array.isArray(d.pos)) P.pos.set(num(d.pos[0],0),num(d.pos[1],0),num(d.pos[2],0));
+    P.yaw=num(d.yaw,0);
+    P.health=num(st.health,100); P.hunger=num(st.hunger,100); P.thirst=num(st.thirst,100);
+    P.stamina=num(st.stamina,100); P.energy=num(st.energy,100);
+    Inventory.items=(d.inv&&typeof d.inv==='object')?d.inv:{};
+    if(!Array.isArray(d.pos)) return false;
     Missions.idx=d.idx||0; Missions.flags=d.flags||{}; Missions.counts=d.counts||{}; Missions.discovered=d.discovered||{};
     DayNight.day=d.day||1; DayNight.time=d.time||8;
     P.campPos=d.campPos||null; P.camMode=d.camMode||'third';
     if(d.settings){ this.settings={...this.settings,...d.settings}; this.applySettings(); }
-    (d.buildings||[]).forEach(b=>buildStructure(b.type,b.x,b.z,b.ry));
+    (Array.isArray(d.buildings)?d.buildings:[]).forEach(b=>b&&buildStructure(b.type,b.x,b.z,b.ry));
     if(Missions.flags.signalLit){ buildings.filter(b=>b.type==='signal').forEach(b=>{ if(b.data.light) b.data.light.intensity=60; }); }
     // restore artifact/shrine visuals
     scene.traverse(o=>{ if(o.isMesh&&o.material&&o.material.emissive){
@@ -2736,6 +2747,8 @@ const Game={
       if(o.material.emissive.getHex()===0xcc9922&&Missions.flags.shrine) o.material.emissiveIntensity=3.2;
     }});
     UI.updateDayTime();
+    return true;
+    }catch(e){ console.warn('incompatible save ignored', e); return false; }
   },
   applySettings(){
     const s=this.settings;
